@@ -1,0 +1,7 @@
+denial_reason,denial_category,is_appealable
+Missing prior authorization,Authorization,true
+Duplicate claim,Administrative,true
+Non-covered service,Coverage,false
+Timely filing exceeded,Administrative,false
+Out of network provider,Network,false
+Medical necessity not established,Clinical,true
