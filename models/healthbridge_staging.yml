@@ -1,0 +1,121 @@
+version: 2
+
+# T-23: descriptions + generic tests for the eight staging models (one per source table, built in CURATED).
+models:
+  - name: stg_members
+    description: "One row per member, cleaned and standardised. Contains NO PHI: first name, last name and date of birth are excluded; age is derived from the year of birth only."
+    columns:
+      - name: member_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: gender
+        description: "Standardised to M, F or U (unknown)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['M', 'F', 'U']
+      - name: pcp_npi
+        description: "NPI of the member's primary care provider."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_providers')
+                field: npi
+      - name: age_years
+        description: "reference_year (project variable) minus year of birth."
+
+  - name: stg_providers
+    description: "One row per provider. network_status is replaced by the boolean is_in_network."
+    columns:
+      - name: npi
+        description: "National Provider Identifier. Primary key."
+        data_tests:
+          - unique
+          - not_null
+
+  - name: stg_claims
+    description: "One row per claim. Duplicate claim_ids are removed (latest load_timestamp wins). Adds service period, denial, authorization, discount and length-of-stay columns."
+    columns:
+      - name: claim_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: member_id
+        description: "Foreign key to stg_members."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_members')
+                field: member_id
+      - name: claim_type
+        description: "INPATIENT, OUTPATIENT or PROFESSIONAL."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['INPATIENT', 'OUTPATIENT', 'PROFESSIONAL']
+      - name: claim_status
+        description: "PAID, DENIED, PENDING or ADJUSTED."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['PAID', 'DENIED', 'PENDING', 'ADJUSTED']
+
+  - name: stg_pharmacy_claims
+    description: "One row per pharmacy fill. Duplicate rx_claim_ids are removed (latest load_timestamp wins)."
+    columns:
+      - name: rx_claim_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: formulary_status
+        description: "ON_FORMULARY, PRIOR_AUTH or OFF_FORMULARY."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['ON_FORMULARY', 'PRIOR_AUTH', 'OFF_FORMULARY']
+
+  - name: stg_authorizations
+    description: "One row per prior-authorization request, with turnaround time and open/denied flags."
+    columns:
+      - name: auth_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: auth_status
+        description: "APPROVED, DENIED, PENDING or APPEALED."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['APPROVED', 'DENIED', 'PENDING', 'APPEALED']
+
+  - name: stg_quality_measures
+    description: "One row per member and HEDIS / Stars measure."
+    columns:
+      - name: measure_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null
+
+  - name: stg_grievances
+    description: "One row per member grievance, with open / escalated flags and days to resolve."
+    columns:
+      - name: grievance_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null
+
+  - name: stg_call_center_notes
+    description: "One row per call centre note. SENTIMENT and SUMMARY are not carried (empty in RAW)."
+    columns:
+      - name: note_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null

@@ -1,0 +1,97 @@
+version: 2
+
+# T-20: the eight RAW tables, declared as ONE source named "raw".
+# Always read them with {{ source('raw', '<table>') }} (never a hard-coded name): this creates the lineage
+# edge, lets you test and document the raw tables, and if a table moves you change it in ONE place.
+sources:
+  - name: raw
+    description: "Bronze layer: the eight HealthBridge CSV feeds loaded as-is into HEALTHBRIDGE_DB.RAW (Module 1). dbt never changes these tables."
+    database: HEALTHBRIDGE_DB
+    schema: RAW
+    tables:
+      - name: members
+        description: "Medicare Advantage member enrollment: demographics, plan, risk score, chronic conditions. Contains PHI (names, date of birth) that is masked for non-approved roles."
+        columns:
+          - name: member_id
+            description: "Primary key."
+            data_tests:
+              - unique
+              - not_null
+
+      - name: providers
+        description: "Physician and facility directory: specialty, network status, star rating."
+        columns:
+          - name: npi
+            description: "National Provider Identifier. Primary key."
+            data_tests:
+              - unique
+              - not_null
+
+      - name: claims
+        description: "Medical claims (inpatient, outpatient, professional). The primary financial dataset."
+        columns:
+          - name: claim_id
+            description: "Primary key (RAW can contain duplicates if a file is loaded twice; stg_claims de-duplicates)."
+            data_tests:
+              - unique
+              - not_null
+          - name: member_id
+            description: "Foreign key to members."
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('raw', 'members')
+                    field: member_id
+          - name: load_timestamp
+            description: "Ingestion time (column default CURRENT_TIMESTAMP). NOT in claims.csv. stg_claims keeps the row with the latest value, so the column must exist and be filled. If this test fails with 'invalid identifier', RAW.CLAIMS was created without the LOAD_TIMESTAMP column."
+            data_tests:
+              - not_null
+
+      - name: pharmacy_claims
+        description: "Prescription drug claims: formulary status and generic availability."
+        columns:
+          - name: rx_claim_id
+            description: "Primary key."
+            data_tests:
+              - unique
+              - not_null
+          - name: load_timestamp
+            description: "Ingestion time (column default CURRENT_TIMESTAMP). NOT in pharmacy_claims.csv. Used by stg_pharmacy_claims to keep the latest row per rx_claim_id."
+            data_tests:
+              - not_null
+
+      - name: authorizations
+        description: "Prior authorization requests: status, denial reason, clinical notes."
+        columns:
+          - name: auth_id
+            description: "Primary key."
+            data_tests:
+              - unique
+              - not_null
+
+      - name: quality_measures
+        description: "HEDIS / Stars measure results: one care-gap flag per member per measure."
+        columns:
+          - name: measure_id
+            description: "Primary key."
+            data_tests:
+              - unique
+              - not_null
+
+      - name: grievances
+        description: "Member complaints and appeals: category, free-text description, resolution."
+        columns:
+          - name: grievance_id
+            description: "Primary key."
+            data_tests:
+              - unique
+              - not_null
+
+      - name: call_center_notes
+        description: "Call centre agent interaction notes (free text). SENTIMENT and SUMMARY are intentionally empty."
+        columns:
+          - name: note_id
+            description: "Primary key."
+            data_tests:
+              - unique
+              - not_null
