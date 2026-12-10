@@ -1,0 +1,16 @@
+# Profile for dbt Projects on Snowflake (Snowsight Workspaces).
+# Inside Snowflake the project runs under YOUR account/user context, so account and user are not needed.
+# The role below is the role dbt uses to build objects. SYSADMIN is NOT an approved PHI role, so LAST_NAME and
+# DATE_OF_BIRTH reach dbt masked (this is intentional, see the T-25 "think about it" question).
+healthbridge:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: 'not needed'
+      user: 'not needed'
+      role: SYSADMIN
+      database: HEALTHBRIDGE_DB
+      schema: CURATED               # fallback ("profile") schema used when a model has no custom schema
+      warehouse: HEALTHBRIDGE_WH
+      threads: 4
