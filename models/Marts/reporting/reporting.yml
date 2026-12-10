@@ -1,0 +1,54 @@
+version: 2
+
+# T-22 / T-23: reporting marts (ANALYTICS schema).
+models:
+  - name: mart_member_360
+    description: "One row per member (500): attributes, claims, pharmacy, quality (care gaps), member-experience (grievances and calls) and the needs_care_outreach flag. Each source is summarised to one row per member before joining, so totals are not inflated."
+    columns:
+      - name: member_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: risk_tier
+        description: '{{ doc("risk_tier") }}'
+      - name: total_paid
+        description: "Sum of paid_amount over all of the member's medical claims."
+      - name: open_care_gaps
+        description: "Number of the member's HEDIS / Stars measures with an open care gap."
+      - name: needs_care_outreach
+        description: '{{ doc("needs_care_outreach") }}'
+
+  - name: mart_claims_monthly
+    description: "One row per service month and claim type (12 x 3 = 36 rows): claim count, billed / allowed / paid amounts, denied claims, denial rate and average paid per claim."
+    columns:
+      - name: service_month
+        description: "First day of the service month."
+        data_tests:
+          - not_null
+      - name: claim_type
+        description: "INPATIENT, OUTPATIENT or PROFESSIONAL."
+        data_tests:
+          - not_null
+      - name: paid_amount
+        description: "Total paid amount for the month and claim type. Reconciles to RAW.CLAIMS (see the singular test)."
+
+  - name: mart_care_gap_summary
+    description: "One row per HEDIS / Stars measure (8 rows): eligible members, measures met, open gaps, closure rate (%) and average outreach attempts on open gaps."
+    columns:
+      - name: measure_code
+        description: "Measure code (BCS, CBP, CDC, COL, FUH, KED, MPC, SPR). Primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: closure_rate_pct
+        description: "Members who met the numerator divided by eligible members, as a percentage (2 decimals)."
+
+  - name: mart_provider_scorecard
+    description: "One row per provider (all 100): claim count, distinct members, paid amount, denied claims and denial rate. Providers without claims show zeros."
+    columns:
+      - name: npi
+        description: "National Provider Identifier. Primary key."
+        data_tests:
+          - unique
+          - not_null

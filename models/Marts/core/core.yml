@@ -1,0 +1,122 @@
+version: 2
+
+# T-21 / T-23: Gold dimensions and facts (ANALYTICS schema).
+models:
+  - name: dim_member
+    description: "One row per member (500). Staging member attributes plus plan tier / category (plan_mapping seed), region / FIPS (county_region_mapping seed), age band, risk tier and the assigned PCP. Contains no PHI."
+    columns:
+      - name: member_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: plan_id
+        description: "Plan identifier."
+        data_tests:
+          # tests against the SEED: tell us when a new plan_id arrives that is missing from plan_mapping
+          - relationships:
+              arguments:
+                to: ref('plan_mapping')
+                field: plan_id
+      - name: county
+        description: "County of residence."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('county_region_mapping')
+                field: county
+      - name: plan_tier
+        description: "Gold, Silver or Basic (from the plan_mapping seed)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Gold', 'Silver', 'Basic']
+      - name: risk_tier
+        description: '{{ doc("risk_tier") }}'
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['High', 'Medium', 'Low']
+
+  - name: dim_provider
+    description: "One row per provider (100) with a star-rating band (Excellent 4.5+, Good 4.0+, Fair 3.0+, Poor below 3.0)."
+    columns:
+      - name: npi
+        description: "National Provider Identifier. Primary key."
+        data_tests:
+          - unique
+          - not_null
+
+  - name: fct_claims
+    description: "One row per medical claim (grain = claim_id). Includes the linked authorization status and the denial category / appealability from the denial_reason_mapping seed."
+    columns:
+      - name: claim_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: member_id
+        description: "Foreign key to dim_member."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_member')
+                field: member_id
+      - name: npi
+        description: "Rendering provider. Foreign key to dim_provider."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_provider')
+                field: npi
+              config:
+                # WARN, not error: a claim can legitimately arrive for a provider that is not in the (quarterly refreshed)
+                # provider directory yet. That should alert the team but must not fail the whole pipeline and block
+                # every report. A missing MEMBER, on the other hand, is a real data error, so that test stays an error.
+                severity: warn
+      - name: denial_reason
+        description: "Why the claim was denied (NULL if not denied)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('denial_reason_mapping')
+                field: denial_reason
+
+  - name: fct_pharmacy_claims
+    description: "One row per pharmacy fill (grain = rx_claim_id), with the therapeutic area from the drug_class_mapping seed."
+    columns:
+      - name: rx_claim_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: member_id
+        description: "Foreign key to dim_member."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_member')
+                field: member_id
+      - name: drug_class
+        description: "Drug class."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('drug_class_mapping')
+                field: drug_class
+
+  - name: fct_quality_measures
+    description: "One row per member and HEDIS / Stars measure (grain = measure_id)."
+    columns:
+      - name: measure_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: member_id
+        description: "Foreign key to dim_member."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_member')
+                field: member_id
