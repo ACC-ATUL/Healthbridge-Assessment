@@ -1,0 +1,70 @@
+version: 2
+
+seeds:
+  - name: plan_mapping
+    description: "Maps each Medicare Advantage plan_id (HBP-001/002/003) to its plan tier, category and a numeric tier rank. Used by dim_member."
+    columns:
+      - name: plan_id
+        description: "Plan identifier, e.g. HBP-001."
+        data_tests:
+          - unique
+          - not_null
+      - name: plan_tier
+        description: "Gold, Silver or Basic."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Gold', 'Silver', 'Basic']
+      - name: plan_category
+        description: "Premium, Standard or Essential."
+      - name: tier_rank
+        description: "1 = highest tier."
+
+  - name: county_region_mapping
+    description: "Maps each Arizona county to a service region and FIPS code. Used by dim_member."
+    columns:
+      - name: county
+        description: "County name as it appears in members.county."
+        data_tests:
+          - unique
+          - not_null
+      - name: region
+        description: "Service region: Central, Southern, Northern or Western."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Central', 'Southern', 'Northern', 'Western']
+      - name: county_fips
+        description: "5-digit county FIPS code (kept as text to preserve the leading zero)."
+
+  - name: denial_reason_mapping
+    description: "Classifies each claim denial reason into a denial category and says whether the denial can be appealed. Used by fct_claims."
+    columns:
+      - name: denial_reason
+        description: "Denial reason text as it appears in claims.denial_reason."
+        data_tests:
+          - unique
+          - not_null
+      - name: denial_category
+        description: "Authorization, Administrative, Coverage, Network or Clinical."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Authorization', 'Administrative', 'Coverage', 'Network', 'Clinical']
+      - name: is_appealable
+        description: "TRUE when the member/provider can appeal this kind of denial."
+
+  - name: drug_class_mapping
+    description: "Maps each drug class to its therapeutic area. Used by fct_pharmacy_claims."
+    columns:
+      - name: drug_class
+        description: "Drug class as it appears in pharmacy_claims.drug_class."
+        data_tests:
+          - unique
+          - not_null
+      - name: therapeutic_area
+        description: "Cardiovascular, Diabetes, Respiratory, Renal or Mental Health."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Cardiovascular', 'Diabetes', 'Respiratory', 'Renal', 'Mental Health']
